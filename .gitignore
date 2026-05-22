@@ -1,0 +1,26 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PFSS / VTK generated output files
+out/
+hsoc_vtk_out1/
+hsoc_vtk_out_poly/
+
+*.vtk
+*.vts
+*.vtp
+*.ply
+
+# Optional large scientific data
+*.fits
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.mat
