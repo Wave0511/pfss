@@ -1,0 +1,23 @@
+# Example unified PFSS run configuration.
+#
+# This file is documentation for now; the first CLI version takes command-line
+# arguments directly so the run command remains dependency-free.
+
+cr: 2200
+source: all
+steps:
+  - download
+  - run
+pfss:
+  nrho: 40
+  rss: 2.5
+  nseeds: 1200
+  seed_mode: balanced
+  max_steps: 6000
+hmi:
+  formal_series: hmi.synoptic_mr_polfil_720s
+gong:
+  product: mrzqs
+hsos:
+  product: raw_full_disk_c2
+  mode: search

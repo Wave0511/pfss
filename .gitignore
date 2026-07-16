@@ -9,6 +9,13 @@ env/
 
 # PFSS / VTK generated output files
 out/
+runs/
+standard_runs/
+test/
+hmi_pipeline/runs/
+gong_pipeline/runs/
+hsos_pipeline/runs/
+pfss_pipeline_smoke/
 hsoc_vtk_out1/
 hsoc_vtk_out_poly/
 

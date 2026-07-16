@@ -1,0 +1,60 @@
+# -*- coding: utf-8 -*-
+"""GONG adapter for the unified PFSS controller."""
+
+from __future__ import annotations
+
+from pfss_pipeline.runner import RunContext, python_cmd
+
+
+def run(ctx: RunContext, args) -> None:
+    source = "gong"
+    download_dir = ctx.downloads_dir / source
+    output_dir = ctx.outputs_dir / source
+    download_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    if "download" in ctx.steps:
+        cmd = python_cmd(
+            ctx.project_root / "gong_pipeline" / "download_gong_synoptic.py",
+            "--cr",
+            ctx.cr,
+            "--out",
+            download_dir,
+            "--workers",
+            args.workers,
+        )
+        if args.gong_max_files:
+            cmd.extend(["--max_files", args.gong_max_files])
+        ctx.run(source, "download", cmd, "gong_download.log")
+
+    if "run" in ctx.steps:
+        cmd = python_cmd(
+            ctx.project_root / "gong_pipeline" / "run_gong_pipeline.py",
+            "--cr",
+            ctx.cr,
+            "--gong_root",
+            download_dir,
+            "--work_dir",
+            output_dir,
+        )
+        if args.skip_sphere:
+            cmd.append("--skip_sphere")
+        if args.skip_field_lines:
+            cmd.append("--skip_field_lines")
+        cmd.extend(_pfss_args(args))
+        ctx.run(source, "run", cmd, "gong_pipeline.log")
+
+
+def _pfss_args(args) -> list[str]:
+    return [
+        "--nrho",
+        str(args.nrho),
+        "--rss",
+        str(args.rss),
+        "--nseeds",
+        str(args.nseeds),
+        "--seed_mode",
+        args.seed_mode,
+        "--max_steps",
+        str(args.max_steps),
+    ]

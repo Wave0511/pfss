@@ -84,7 +84,8 @@ def download_and_extract(session: requests.Session, url2: str, path_file: str):
         print(f"[ERROR] {url2} → {e}")
 
 def process_day_dir(session: requests.Session, cr_start: datetime, cr_end: datetime,
-                    year: int, month: int, day_href: str, out_root: str, futures, executor):
+                    year: int, month: int, day_href: str, out_root: str, futures, executor,
+                    max_files: int = 0):
     # 目录名形如 'mrzqsYYMMDD/'
     if not re.match(r"^mrzqs\d{6}/$", day_href):
         return
@@ -114,13 +115,15 @@ def process_day_dir(session: requests.Session, cr_start: datetime, cr_end: datet
             continue
         if not (cr_start <= file_ts < cr_end):
             continue  # 精确到分钟过滤
+        if max_files and len(futures) >= max_files:
+            return
         url2 = url_day + href
         path = os.path.join(out_root, PRODUCT, f"{year:04d}{month:02d}", day_href)
         path_file = os.path.join(path, href)
         if not os.path.exists(path_file[:-3]) and not os.path.exists(path_file):
             futures.append(executor.submit(download_and_extract, session, url2, path_file))
 
-def main_for_cr(cr_number: int, out_dir: str = "data/gong", max_workers: int = 8):
+def main_for_cr(cr_number: int, out_dir: str = "data/gong", max_workers: int = 8, max_files: int = 0):
     # 1) 用 SunPy 计算 CR 起止（UTC）
     t_start = suncoord.carrington_rotation_time(cr_number)
     t_end   = suncoord.carrington_rotation_time(cr_number + 1)
@@ -145,7 +148,9 @@ def main_for_cr(cr_number: int, out_dir: str = "data/gong", max_workers: int = 8
             for a in soup0.find_all("a"):
                 href = a.get("href", "")
                 if href.startswith("mrzqs"):
-                    process_day_dir(sess, cr_start, cr_end, year, month, href, out_dir, futures, executor)
+                    process_day_dir(sess, cr_start, cr_end, year, month, href, out_dir, futures, executor, max_files=max_files)
+                    if max_files and len(futures) >= max_files:
+                        break
 
         for _ in as_completed(futures):
             pass
@@ -158,5 +163,6 @@ if __name__ == "__main__":
     p.add_argument("--cr", type=int, required=True, help="Carrington rotation number, e.g. 2303")
     p.add_argument("--out", type=str, default="data/gong", help="output root folder")
     p.add_argument("--workers", type=int, default=8, help="max concurrent downloads")
+    p.add_argument("--max_files", type=int, default=0, help="limit downloaded files for smoke tests; 0 means no limit")
     args = p.parse_args()
-    main_for_cr(args.cr, args.out, args.workers)
+    main_for_cr(args.cr, args.out, args.workers, args.max_files)
