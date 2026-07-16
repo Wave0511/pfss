@@ -18,7 +18,7 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-GONG_DOWNLOADER_PATH = PROJECT_ROOT / "data_download_gong_new.py"
+GONG_DOWNLOADER_PATH = Path(__file__).resolve().parent / "data_download_gong_new.py"
 
 
 def _load_module(module_name: str, path: Path):

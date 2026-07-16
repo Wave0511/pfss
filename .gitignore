@@ -15,9 +15,38 @@ test/
 hmi_pipeline/runs/
 gong_pipeline/runs/
 hsos_pipeline/runs/
+odr_pipeline/runs/
 pfss_pipeline_smoke/
+2200-2230/
+2200_out/
+2238/
+gong/
+gong_out/
+hmi_out/
+hsoc_out/
+hsoc_vtk_out*/
+vtk_out/
 hsoc_vtk_out1/
 hsoc_vtk_out_poly/
+
+# Legacy root-level exploratory scripts kept locally but not published
+/GONG dispose(1).py
+/HMI_dispose3(1).py
+/HSOC comprehensive.py
+/HSOS dispose try.py
+/cea_map_to_sphere_vtk.py
+/check.py
+/comparison.py
+/comparison1.py
+/data_download_gong_new.py
+/final hmi_gong_titles_english_only.py
+/final hsos_hmi_titles_english_only_uniform_panels.py
+/hsoc_pfss_to_vtk.py
+/hsoc_pfss_to_vtk1.py
+/hsoc_pfss_to_vtk2.py
+/m1.md
+/version2.py
+/version3.py
 
 *.vtk
 *.vts

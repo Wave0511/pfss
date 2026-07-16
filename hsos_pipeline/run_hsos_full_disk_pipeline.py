@@ -25,7 +25,7 @@ from astropy.io import fits
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-HSOS_COMPOSER_PATH = PROJECT_ROOT / "final hsos_hmi_titles_english_only_uniform_panels.py"
+HSOS_COMPOSER_PATH = Path(__file__).resolve().parent / "final hsos_hmi_titles_english_only_uniform_panels.py"
 VTK_MERGED_PATH = PROJECT_ROOT / "hsoc_pfss_to_vtk_merged.py"
 
 

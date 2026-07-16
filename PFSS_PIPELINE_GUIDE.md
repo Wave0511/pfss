@@ -21,6 +21,13 @@ gong_pipeline/
 hsos_pipeline/
   HSOS raw full-disk downloader and HSOS raw full-disk -> Carrington synoptic
   map -> PFSS/VTK workflow.
+
+odr_pipeline/
+  Optional cross-calibration correction workflow. It fits HMI = intercept +
+  slope * SOURCE with scipy.odr and writes corrected FITS/diagnostic products.
+
+hsoc_pfss_to_vtk_merged.py
+  Shared PFSS/VTK helper used by HMI, GONG, and HSOS pipeline entry points.
 ```
 
 The unified controller does not duplicate the scientific logic from the three
@@ -105,7 +112,8 @@ pfss_pipeline/
 hmi_pipeline/
 gong_pipeline/
 hsos_pipeline/
-data_download_gong_new.py
+odr_pipeline/
+hsoc_pfss_to_vtk_merged.py
 ```
 
 Do not include:

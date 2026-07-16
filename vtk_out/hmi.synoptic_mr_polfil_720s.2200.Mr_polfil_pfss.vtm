@@ -1,7 +1,0 @@
-<?xml version="1.0"?>
-<VTKFile type="vtkMultiBlockDataSet" version="1.0" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
-  <vtkMultiBlockDataSet>
-    <DataSet index="0" name="SourceSurface" file="hmi.synoptic_mr_polfil_720s.2200.Mr_polfil_pfss/hmi.synoptic_mr_polfil_720s.2200.Mr_polfil_pfss_0.vtp"/>
-    <DataSet index="1" name="FieldLines" file="hmi.synoptic_mr_polfil_720s.2200.Mr_polfil_pfss/hmi.synoptic_mr_polfil_720s.2200.Mr_polfil_pfss_1.vtp"/>
-  </vtkMultiBlockDataSet>
-</VTKFile>
