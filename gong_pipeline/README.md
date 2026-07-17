@@ -9,6 +9,7 @@ Pipeline:
 
 ```text
 downloaded GONG mrzqs FITS
+  -> common-grid flux-balanced Level 1 FITS/PNG/QC
   -> photospheric sphere VTP
   -> PFSS magnetic field-line VTP
 ```
@@ -72,6 +73,10 @@ Default outputs:
 <work_dir>\fits\<selected_gong_file>.fits
 <work_dir>\vtk\<selected_gong_file>_true_photosphere_br_sphere_poly.vtp
 <work_dir>\vtk\<selected_gong_file>_field_lines_only.vtp
+<work_dir>\level1\CR<cr>_GONG_level1_standardized_br.fits
+<work_dir>\level1\CR<cr>_GONG_level1_standardized_br_valid_mask.fits
+<work_dir>\level1\CR<cr>_GONG_level1_standardized_br.png
+<work_dir>\level1\CR<cr>_GONG_level1_standardized_br_qc.json
 ```
 
 Optional file:

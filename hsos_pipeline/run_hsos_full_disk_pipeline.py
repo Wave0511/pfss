@@ -27,6 +27,10 @@ from astropy.io import fits
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 HSOS_COMPOSER_PATH = Path(__file__).resolve().parent / "final hsos_hmi_titles_english_only_uniform_panels.py"
 VTK_MERGED_PATH = PROJECT_ROOT / "hsoc_pfss_to_vtk_merged.py"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from pfss_pipeline.level1 import add_level1_arguments, build_level1_product
 
 
 def _load_module(module_name: str, path: Path):
@@ -91,6 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--input_dir", required=True, help="Directory containing raw HSOS full-disk FITS files.")
     parser.add_argument("--hmi", required=True, help="HMI synoptic FITS reference used by the legacy HSOS composer.")
+    parser.add_argument("--cr", type=int, default=None, help="Carrington rotation stored in the Level 1 product metadata.")
     parser.add_argument(
         "--work_dir",
         default="hsos_pipeline/runs/hsos_full_disk_run",
@@ -126,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--smooth_method", choices=["gaussian", "box"], default="gaussian", help="Fixed-mode smoothing method.")
     parser.add_argument("--smooth_strength", type=float, default=4.0, help="Fixed-mode smoothing strength.")
     parser.add_argument("--threshold", type=float, default=0.0, help="Fixed-mode fitting threshold metadata.")
+    add_level1_arguments(parser)
 
     parser.add_argument("--skip_vtk", action="store_true", help="Only compose HSOS synoptic products; skip VTK/PFSS.")
     parser.add_argument("--skip_sphere", action="store_true", help="Do not generate the photospheric sphere VTK.")
@@ -258,6 +264,16 @@ def run_pipeline(args) -> list[str]:
         shutil.copy2(pfss_input, standard_name)
 
     outputs = [str(standard_name)]
+    level1 = build_level1_product(
+        input_fits=standard_name,
+        output_dir=work_dir / "level1",
+        source_name="HSOS",
+        cr=args.cr,
+        output_shape=(int(args.level1_nlat), int(args.level1_nlon)),
+        write_png=not args.skip_level1_png,
+        vabs=float(args.level1_vabs),
+    )
+    outputs.extend(level1.output_paths())
     print("=" * 80)
     print("[HSOS] composed synoptic product selected for PFSS")
     print("=" * 80)

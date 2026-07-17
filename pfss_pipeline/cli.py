@@ -39,6 +39,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--skip_sphere", action="store_true")
     run.add_argument("--skip_field_lines", action="store_true")
     run.add_argument("--skip_figures", action="store_true", help="Currently applies to HMI figures.")
+    run.add_argument("--level1-nlat", dest="level1_nlat", type=int, default=360)
+    run.add_argument("--level1-nlon", dest="level1_nlon", type=int, default=720)
+    run.add_argument("--level1-vabs", dest="level1_vabs", type=float, default=25.0)
+    run.add_argument("--skip-level1-png", dest="skip_level1_png", action="store_true")
 
     run.add_argument("--hmi-map", default=None, help="Local HMI polfil FITS used by HMI and, by default, HSOS.")
     run.add_argument("--hmi-email", default=os.environ.get("JSOC_EMAIL"), help="JSOC email for HMI Fido downloads.")

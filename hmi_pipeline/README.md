@@ -13,7 +13,7 @@ download_hmi_synoptic.py
   Download HMI synoptic FITS files by Carrington rotation.
 
 run_hmi_pipeline.py
-  Run HMI hmi.synoptic_mr_polfil_720s FITS -> magnetogram PNG + sphere VTK + PFSS field-line VTK.
+  Run HMI hmi.synoptic_mr_polfil_720s FITS -> Level 1 FITS/PNG/QC + magnetogram PNG + sphere VTK + PFSS field-line VTK.
 
 pfss_hmi_vtk_original.py
   Original HMI PFSS-to-VTK script copied from D:\pfss, kept as reference.
@@ -82,6 +82,11 @@ vtk/
   PFSS field-line VTP
 qc/
   hmi_qc.json
+level1/
+  CR<cr>_HMI_level1_standardized_br.fits
+  CR<cr>_HMI_level1_standardized_br_valid_mask.fits
+  CR<cr>_HMI_level1_standardized_br.png
+  CR<cr>_HMI_level1_standardized_br_qc.json
 ```
 
 The 2D magnetogram figure uses a symmetric Br color scale of +/-25 G by

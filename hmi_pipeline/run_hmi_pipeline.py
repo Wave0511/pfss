@@ -29,6 +29,10 @@ from astropy.io import fits
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 VTK_MERGED_PATH = PROJECT_ROOT / "hsoc_pfss_to_vtk_merged.py"
 HMI_DOWNLOADER_PATH = PROJECT_ROOT / "hmi_pipeline" / "download_hmi_synoptic.py"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from pfss_pipeline.level1 import add_level1_arguments, build_level1_product
 
 
 def _load_module(module_name: str, path: Path):
@@ -327,6 +331,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--magnetogram_vabs", type=float, default=25.0, help="Symmetric Br color range for HMI magnetogram PNG.")
     parser.add_argument("--figure_dpi", type=int, default=150, help="DPI for generated HMI magnetogram PNG.")
     parser.add_argument("--no_gap_fill", action="store_true", help="Disable column-wise NaN filling for magnetogram PNG.")
+    add_level1_arguments(parser)
 
     parser.add_argument("--skip_sphere", action="store_true", help="Do not generate the photospheric sphere VTK.")
     parser.add_argument("--sphere_radius", type=float, default=1.0, help="Sphere radius in Rsun.")
@@ -405,6 +410,17 @@ def run_pipeline(args) -> list[str]:
     print("[HMI] selected hmi.synoptic_mr_polfil_720s FITS")
     print("=" * 80)
     print(input_map)
+
+    level1 = build_level1_product(
+        input_fits=input_map,
+        output_dir=work_dir / "level1",
+        source_name="HMI",
+        cr=args.cr,
+        output_shape=(int(args.level1_nlat), int(args.level1_nlon)),
+        write_png=not args.skip_level1_png,
+        vabs=float(args.level1_vabs),
+    )
+    outputs.extend(level1.output_paths())
 
     qc_path = write_qc_json(input_map, selected_map, "HMI", args.cr)
     outputs.append(str(qc_path))

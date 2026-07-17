@@ -47,6 +47,8 @@ def run(ctx: RunContext, args) -> None:
             Path(hmi_ref),
             "--work_dir",
             output_dir,
+            "--cr",
+            ctx.cr,
             "--mode",
             args.hsos_mode,
             "--product",
@@ -56,6 +58,7 @@ def run(ctx: RunContext, args) -> None:
             cmd.append("--skip_sphere")
         if args.skip_field_lines:
             cmd.append("--skip_field_lines")
+        cmd.extend(_level1_args(args))
         cmd.extend(_pfss_args(args))
         ctx.run(source, "run", cmd, "hsos_pipeline.log")
 
@@ -73,3 +76,17 @@ def _pfss_args(args) -> list[str]:
         "--max_steps",
         str(args.max_steps),
     ]
+
+
+def _level1_args(args) -> list[str]:
+    values = [
+        "--level1_nlat",
+        str(args.level1_nlat),
+        "--level1_nlon",
+        str(args.level1_nlon),
+        "--level1_vabs",
+        str(args.level1_vabs),
+    ]
+    if args.skip_level1_png:
+        values.append("--skip_level1_png")
+    return values
