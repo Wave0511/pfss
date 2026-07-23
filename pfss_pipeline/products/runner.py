@@ -41,6 +41,10 @@ class ProductRunConfig:
     calibration_latitude_limit_deg: float = 60.0
     max_odr_points: int = 100000
     cross_source: bool = True
+    neutral_line_radii_rsun: tuple[float, ...] = (1.0, 1.25, 1.5, 2.0, 2.5)
+    neutral_line_sigma_cells: float = 1.0
+    neutral_line_minimum_points: int = 4
+    neutral_line_minimum_length_deg: float = 1.0
 
 
 def run_publication_products(level1_paths: list[str | Path], config: ProductRunConfig) -> Path:
@@ -54,14 +58,18 @@ def run_publication_products(level1_paths: list[str | Path], config: ProductRunC
     seen_sources: set[str] = set()
     seen_cr: set[int] = set()
     inputs: list[dict] = []
+    stage_timings: list[dict] = []
 
     for raw_path in level1_paths:
+        source_started = time.perf_counter()
+        load_started = time.perf_counter()
         level1_path, solar_map, header, source, cr = load_level1_map(raw_path)
         if source in seen_sources:
             raise ValueError(f"Duplicate Level 1 source in one run: {source}")
         seen_sources.add(source)
         seen_cr.add(cr)
         valid_mask = load_valid_mask(level1_path, solar_map.data.shape)
+        load_seconds = time.perf_counter() - load_started
         inputs.append(
             {
                 "source": source,
@@ -119,10 +127,33 @@ def run_publication_products(level1_paths: list[str | Path], config: ProductRunC
             level2=level2,
             level3=level3,
         )
-        level4 = write_level4_product(diagnostic, source_root / "level4")
+        level4_started = time.perf_counter()
+        level4 = write_level4_product(
+            diagnostic,
+            source_root / "level4",
+            neutral_line_radii_rsun=tuple(config.neutral_line_radii_rsun),
+            neutral_line_sigma_cells=float(config.neutral_line_sigma_cells),
+            neutral_line_minimum_points=int(config.neutral_line_minimum_points),
+            neutral_line_minimum_length_deg=float(config.neutral_line_minimum_length_deg),
+        )
+        level4_seconds = time.perf_counter() - level4_started
         output_paths.extend(level4.paths())
         diagnostics.append(diagnostic)
         print(f"[LEVEL4] {level4.qc_path}")
+        stage_timings.append(
+            {
+                "source": source,
+                "carrington_rotation": int(cr),
+                "level1_load_seconds": float(load_seconds),
+                "pfss_solve_seconds": float(solve_seconds),
+                "level2_write_seconds": float(level2.qc["write_seconds"]),
+                "level3_trace_seconds": float(level3.qc["trace_seconds"]),
+                "level3_write_and_diagnostics_seconds": float(level3.qc["write_and_diagnostics_seconds"]),
+                "level3_stage_seconds": float(level3.qc["stage_seconds"]),
+                "level4_seconds": float(level4_seconds),
+                "source_level2_to_4_seconds": float(time.perf_counter() - source_started),
+            }
+        )
 
         # Keep only the arrays needed by cross-source diagnostics.
         del pfss_output, solar_map
@@ -132,7 +163,9 @@ def run_publication_products(level1_paths: list[str | Path], config: ProductRunC
         raise ValueError(f"A multi-source publication run must use one Carrington rotation, got {sorted(seen_cr)}")
 
     cross_product = None
+    cross_source_seconds = 0.0
     if config.cross_source:
+        cross_started = time.perf_counter()
         cross_product = write_cross_source_products(
             diagnostics,
             output_root / "level4_cross_source",
@@ -146,6 +179,7 @@ def run_publication_products(level1_paths: list[str | Path], config: ProductRunC
         if cross_product is not None:
             output_paths.extend(cross_product.paths())
             print(f"[LEVEL4] {cross_product.summary_json}")
+        cross_source_seconds = time.perf_counter() - cross_started
 
     manifest_path = output_root / "manifest_level2_4.json"
     manifest = {
@@ -156,11 +190,16 @@ def run_publication_products(level1_paths: list[str | Path], config: ProductRunC
         "software_versions": software_versions(),
         "inputs": inputs,
         "outputs": [output_record(path, output_root) for path in output_paths],
+        "stage_timings": stage_timings,
+        "cross_source_level4_seconds": float(cross_source_seconds),
         "runtime_seconds": float(time.perf_counter() - started),
         "scientific_conventions": {
             "level2": "PFSSPy native staggered-grid Br/Btheta/Bphi; no interpolation before persistence.",
             "level3": "True traced coordinates without display-only polar stretching; deterministic seeds.",
-            "level4": "Common Level 1 cells and masks; area-averaged ODR performs no hidden flip or longitude roll.",
+            "level4": (
+                "Common Level 1 cells and masks; area-averaged ODR performs no hidden flip or longitude roll. "
+                "PFSS is current-free; source-surface Br=0 is only an HCS-base proxy."
+            ),
         },
     }
     write_json(manifest_path, manifest)

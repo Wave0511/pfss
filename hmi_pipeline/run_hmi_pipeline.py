@@ -32,7 +32,11 @@ HMI_DOWNLOADER_PATH = PROJECT_ROOT / "hmi_pipeline" / "download_hmi_synoptic.py"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from pfss_pipeline.level1 import add_level1_arguments, build_level1_product
+from pfss_pipeline.level1 import (
+    add_level1_arguments,
+    build_level1_product,
+    canonicalize_cea_for_display,
+)
 
 
 def _load_module(module_name: str, path: Path):
@@ -248,15 +252,7 @@ def write_synoptic_magnetogram_png(
     gap_fill: bool = True,
 ) -> Path:
     data, header, _ = read_first_2d_image(input_map)
-    ny, _ = data.shape
-
-    ctype2 = str(header.get("CTYPE2", "")).upper()
-    cunit2 = str(header.get("CUNIT2", "")).lower()
-    if "CEA" in ctype2 or "sine" in cunit2 or "sin" in cunit2:
-        lat_deg = lat_from_cea_header(header, ny)
-    else:
-        lat_deg = np.linspace(-90.0, 90.0, ny)
-    data, _ = ensure_south_at_bottom(data, lat_deg)
+    data = canonicalize_cea_for_display(data, header)
 
     if gap_fill:
         data = fill_nans_by_column(data)

@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -136,6 +137,32 @@ def _longitude_centers(header: fits.Header, nlon: int) -> np.ndarray:
 
     pixel = np.arange(nlon, dtype=np.float64) + 1.0
     return np.mod(crval + (pixel - crpix) * step, 360.0)
+
+
+def canonicalize_cea_for_display(data: np.ndarray, header: fits.Header) -> np.ndarray:
+    """Order a full-Sun CEA array for a 0-to-360 degree image axis.
+
+    FITS synoptic maps commonly store Carrington longitude with a negative
+    CDELT1 or a wrapped CRVAL1. ``imshow(..., extent=(0, 360, ...))`` ignores
+    that WCS and can therefore label a mirrored or rolled image incorrectly.
+    This helper only reorders a copy for display; it does not interpolate or
+    modify the science FITS product.
+    """
+    source = np.asarray(data)
+    if source.ndim != 2:
+        raise ValueError(f"Expected a 2D CEA array, got shape {source.shape}.")
+
+    displayed = source
+    try:
+        latitude_step = float(header.get("CDELT2", 1.0))
+    except (TypeError, ValueError):
+        latitude_step = 1.0
+    if latitude_step < 0.0:
+        displayed = np.flipud(displayed)
+
+    longitude = _longitude_centers(header, displayed.shape[1])
+    order = np.argsort(longitude, kind="stable")
+    return np.asarray(displayed[:, order]).copy()
 
 
 def _periodic_longitude_overlap_matrix(header: fits.Header, n_source: int, n_target: int) -> csr_matrix:
@@ -425,12 +452,19 @@ def build_level1_product(
     write_png: bool = True,
     vabs: float = 25.0,
     flip_longitude: bool = False,
+    invalid_sentinel: float | None = None,
 ) -> Level1Product:
+    started = time.perf_counter()
     input_path = Path(input_fits)
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
     data, source_header, hdu_index = read_first_2d_fits(input_path)
+    invalid_pixel_count = 0
+    if invalid_sentinel is not None:
+        invalid = np.isclose(data, float(invalid_sentinel), rtol=0.0, atol=0.5)
+        invalid_pixel_count = int(np.count_nonzero(invalid))
+        data[invalid] = np.nan
     cr_value = infer_carrington_rotation(source_header, input_path, explicit_cr=cr)
     regridded = conservative_cea_regrid(data, source_header, output_shape)
     if flip_longitude:
@@ -466,6 +500,9 @@ def build_level1_product(
         longitude_flipped=flip_longitude,
         missing_pixel_count=filled_pixel_count,
     )
+    if invalid_sentinel is not None:
+        header["INVAL"] = (float(invalid_sentinel), "Input no-data sentinel replaced by NaN")
+        header["NINVAL"] = (invalid_pixel_count, "Input no-data sentinel pixel count")
     fits.PrimaryHDU(data=balanced_output, header=header).writeto(
         fits_path,
         overwrite=True,
@@ -514,6 +551,9 @@ def build_level1_product(
     qc["flux_balance_method"] = "subtract finite-cell equal-area mean Br"
     qc["missing_fill_method"] = "periodic longitude interpolation, then latitude interpolation"
     qc["longitude_axis_flipped_after_regrid"] = bool(flip_longitude)
+    qc["input_invalid_sentinel"] = float(invalid_sentinel) if invalid_sentinel is not None else None
+    qc["input_invalid_pixel_count"] = invalid_pixel_count
+    qc["processing_seconds"] = float(time.perf_counter() - started)
     with open(qc_path, "w", encoding="utf-8") as handle:
         json.dump(qc, handle, indent=2, ensure_ascii=False)
 

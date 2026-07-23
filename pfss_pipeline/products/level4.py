@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import itertools
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from scipy.stats import spearmanr
 from .common import product_stem, sha256_file, write_json
 from .level2 import Level2Product
 from .level3 import Level3Product
+from .neutral_lines import DEFAULT_RADII_RSUN, NeutralLineProduct, write_neutral_line_product
 
 
 @dataclass
@@ -39,10 +41,11 @@ class Level4Product:
     radial_profile_csv: Path
     quicklook_png: Path
     qc_path: Path
+    neutral_lines: NeutralLineProduct
     qc: dict
 
     def paths(self) -> list[Path]:
-        return [self.radial_profile_csv, self.quicklook_png, self.qc_path]
+        return [self.radial_profile_csv, self.quicklook_png, self.qc_path, *self.neutral_lines.paths()]
 
 
 @dataclass
@@ -145,7 +148,12 @@ def _plot_single_source(path: Path, diagnostic: DiagnosticSource) -> None:
     plt.close(figure)
 
 
-def write_level4_product(diagnostic: DiagnosticSource, output_dir: str | Path) -> Level4Product:
+def write_level4_product(diagnostic: DiagnosticSource, output_dir: str | Path,
+                         neutral_line_radii_rsun: tuple[float, ...] = DEFAULT_RADII_RSUN,
+                         neutral_line_sigma_cells: float = 1.0,
+                         neutral_line_minimum_points: int = 4,
+                         neutral_line_minimum_length_deg: float = 1.0) -> Level4Product:
+    started = time.perf_counter()
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = product_stem(diagnostic.cr, diagnostic.source)
@@ -154,6 +162,19 @@ def write_level4_product(diagnostic: DiagnosticSource, output_dir: str | Path) -
     qc_path = out_dir / f"{stem}_level4_qc.json"
     _write_radial_profile(radial_profile_csv, diagnostic.level2.radial_profile)
     _plot_single_source(quicklook_png, diagnostic)
+    neutral_lines = write_neutral_line_product(
+        diagnostic.level2,
+        diagnostic.level1_data,
+        diagnostic.valid_mask,
+        diagnostic.level1_header,
+        diagnostic.source,
+        diagnostic.cr,
+        out_dir,
+        radii_rsun=neutral_line_radii_rsun,
+        sigma_cells=neutral_line_sigma_cells,
+        minimum_points=neutral_line_minimum_points,
+        minimum_length_deg=neutral_line_minimum_length_deg,
+    )
 
     btheta = diagnostic.level2.btheta_face.to_value()
     bphi = diagnostic.level2.bphi_face.to_value()
@@ -189,13 +210,27 @@ def write_level4_product(diagnostic: DiagnosticSource, output_dir: str | Path) -
         "radial_profile_csv_sha256": sha256_file(radial_profile_csv),
         "quicklook_png": quicklook_png.name,
         "quicklook_png_sha256": sha256_file(quicklook_png),
+        "neutral_line_fields_fits": neutral_lines.fields_fits.name,
+        "neutral_line_coordinates_csv": neutral_lines.coordinates_csv.name,
+        "neutral_line_quicklook_png": neutral_lines.quicklook_png.name,
+        "neutral_line_qc_json": neutral_lines.qc_path.name,
+        "neutral_line_radii_rsun": list(neutral_line_radii_rsun),
+        "neutral_line_sigma_cells": float(neutral_line_sigma_cells),
         "notes": {
             "signed_flux": "Includes r^2 and should remain close to zero for a flux-balanced PFSS solution.",
             "outer_tangential": "Sampled at the outermost tangential-component cell center, not exactly on the source-surface face.",
+            "current_sheet": "PFSS is current-free. The source-surface Br=0 line is only a proxy for the HCS base.",
         },
+        "write_seconds": float(time.perf_counter() - started),
     }
     write_json(qc_path, qc)
-    return Level4Product(radial_profile_csv=radial_profile_csv, quicklook_png=quicklook_png, qc_path=qc_path, qc=qc)
+    return Level4Product(
+        radial_profile_csv=radial_profile_csv,
+        quicklook_png=quicklook_png,
+        qc_path=qc_path,
+        neutral_lines=neutral_lines,
+        qc=qc,
+    )
 
 
 def _finite_pair(first: np.ndarray, second: np.ndarray, mask: np.ndarray | None = None):

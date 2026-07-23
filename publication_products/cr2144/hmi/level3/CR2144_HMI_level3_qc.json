@@ -1,0 +1,41 @@
+{
+  "product_level": 3,
+  "source": "HMI",
+  "carrington_rotation": 2144,
+  "input_level1_file": "CR2144_HMI_level1_standardized_br.fits",
+  "input_level1_sha256": "912b3bf23ff2eed70481d2bba358465c823d5f4038a446bc8da66b3f60837a48",
+  "photosphere_vtp": "CR2144_HMI_level3_photosphere_br.vtp",
+  "photosphere_vtp_sha256": "e855c2fcb2dab2936723e4b3f594782f53428354dc776341ec76da4b3bd98ae8",
+  "source_surface_vtp": "CR2144_HMI_level3_source_surface_br.vtp",
+  "source_surface_vtp_sha256": "0558f94ef4a55c9773ce21c5a00a5c24ca46ff86a7c568afa55429e88efb9336",
+  "field_lines_vtp": "CR2144_HMI_level3_field_lines.vtp",
+  "field_lines_vtp_sha256": "24301a4a8844440b8ed15196b069d0d5ede383fcf2b1ef76230b12cf24579290",
+  "seeds_csv": "CR2144_HMI_level3_seeds.csv",
+  "seeds_csv_sha256": "ec5c32f2811260c753ef1fec92484dcf0a5c726f52140bc99caf850f1cbf476f",
+  "seed_mode": "balanced",
+  "random_seed": 2026,
+  "requested_seed_count": 1200,
+  "actual_seed_count": 1200,
+  "traced_line_count": 1200,
+  "exported_line_count": 1121,
+  "unexported_or_degenerate_line_count": 79,
+  "trace_export_fraction": 0.9341666666666667,
+  "trace_geometry_valid_count": 1121,
+  "exported_point_count": 619072,
+  "keep_ambiguous": true,
+  "line_class_counts": {
+    "closed": 1098,
+    "open_positive": 14,
+    "open_negative": 9,
+    "ambiguous": 0
+  },
+  "line_length_rsun": {
+    "minimum": 0.005400919355452061,
+    "median": 0.17312607169151306,
+    "maximum": 58.77546691894531
+  },
+  "max_steps": 6000,
+  "trace_seconds": 1.5276274000061676,
+  "trace_quality_warning": "79 traced seeds did not produce exportable VTK polylines; see seed trace_point_count.",
+  "geometry_note": "No display-only polar stretch is applied to publication coordinates."
+}

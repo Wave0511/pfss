@@ -15,14 +15,17 @@ python hsos_pipeline\\download_hsos_synoptic.py --start_cr 2200 --end_cr 2230
 from __future__ import annotations
 
 import argparse
+import warnings
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
+from urllib3.exceptions import InsecureRequestWarning
 
 
 DEFAULT_BASE_URL = "http://sun.bao.ac.cn/hsos_data/full_disk/magnetogram/synoptic/fits/"
+OFFICIAL_HSOS_HOSTS = {"sun.bao.ac.cn", "sun10.bao.ac.cn"}
 
 
 class LinkParser(HTMLParser):
@@ -53,8 +56,22 @@ def iter_crs(args) -> list[int]:
     return sorted(set(values))
 
 
+def official_get(session: requests.Session, url: str, **kwargs) -> requests.Response:
+    """GET an official HSOS URL, retrying only its known TLS-incompatible hosts."""
+    try:
+        return session.get(url, **kwargs)
+    except requests.exceptions.SSLError:
+        host = (urlparse(url).hostname or "").lower()
+        if host not in OFFICIAL_HSOS_HOSTS:
+            raise
+        print(f"[WARN] TLS verification failed for official HSOS host {host}; retrying without verification.")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", InsecureRequestWarning)
+            return session.get(url, verify=False, **kwargs)
+
+
 def available_files(session: requests.Session, base_url: str) -> dict[int, str]:
-    response = session.get(base_url.rstrip("/") + "/", timeout=30)
+    response = official_get(session, base_url.rstrip("/") + "/", timeout=30)
     response.raise_for_status()
     parser = LinkParser()
     parser.feed(response.text)
@@ -82,7 +99,7 @@ def download_file(session: requests.Session, url: str, out_path: Path, overwrite
         return out_path
 
     print(f"[GET] {url}")
-    with session.get(url, stream=True, timeout=120) as response:
+    with official_get(session, url, stream=True, timeout=120) as response:
         response.raise_for_status()
         with open(out_path, "wb") as handle:
             for chunk in response.iter_content(chunk_size=1 << 16):
@@ -97,6 +114,16 @@ def download_crs(args) -> list[Path]:
     session.headers.update({"User-Agent": "pfss2-hsos-downloader/1.0"})
     out_dir = Path(args.out)
     saved: list[Path] = []
+    requested_crs = iter_crs(args) if not args.list_available or args.cr or args.start_cr is not None else []
+
+    if requested_crs and not args.overwrite and not args.list_available:
+        existing = [out_dir / args.pattern.format(cr=cr) for cr in requested_crs]
+        if all(path.exists() for path in existing):
+            for path in existing:
+                print(f"[SKIP] {path}")
+            print(f"[DONE] downloaded/existing files: {len(existing)}")
+            return existing
+
     index = available_files(session, args.base_url)
 
     if args.list_available:
@@ -107,7 +134,7 @@ def download_crs(args) -> list[Path]:
         if not (args.cr or args.start_cr is not None or args.end_cr is not None):
             return saved
 
-    for cr in iter_crs(args):
+    for cr in requested_crs or iter_crs(args):
         href = index.get(cr) or args.pattern.format(cr=cr)
         name = Path(href).name
         url = urljoin(args.base_url.rstrip("/") + "/", href)

@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +47,7 @@ def _load_module(module_name: str, path: Path):
     return module
 
 
-def find_hsos_raw_files(input_dir: str | Path, file_glob: str = "*.fits") -> list[Path]:
+def find_hsos_raw_files(input_dir: str | Path, file_glob: str = "") -> list[Path]:
     root = Path(input_dir)
     if not root.exists():
         raise FileNotFoundError(f"HSOS raw input directory not found: {root}")
@@ -71,6 +73,97 @@ def read_first_2d_image(path: str | Path):
             if arr.ndim == 2:
                 return arr, hdu.header.copy()
     raise ValueError(f"No 2D image HDU found in {path}")
+
+
+def extract_al5_magnetogram(data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return the AL5 continuum and longitudinal-field proxy as 2D arrays."""
+    arr = np.asarray(data)
+    if arr.ndim != 3:
+        raise ValueError(f"Expected a three-dimensional AL5 cube, got {arr.shape}")
+    if arr.shape[0] == 2:
+        frame0, frame1 = arr[0], arr[1]
+    elif arr.shape[-1] == 2:
+        frame0, frame1 = arr[..., 0], arr[..., 1]
+    else:
+        raise ValueError(f"Cannot identify the two AL5 polarization frames in {arr.shape}")
+
+    frame0 = frame0.astype(np.float32)
+    frame1 = frame1.astype(np.float32)
+    continuum = 0.5 * (frame0 + frame1)
+    magnetogram = 0.5 * (frame0 - frame1)
+    return continuum, magnetogram
+
+
+def estimate_disk_mask(continuum: np.ndarray) -> np.ndarray:
+    """Estimate the solar disk from AL5 continuum intensity."""
+    image = np.asarray(continuum, dtype=np.float32)
+    ny, nx = image.shape
+    border_width = max(4, min(ny, nx) // 50)
+    border = np.concatenate(
+        [
+            image[:border_width].ravel(),
+            image[-border_width:].ravel(),
+            image[:, :border_width].ravel(),
+            image[:, -border_width:].ravel(),
+        ]
+    )
+    finite_border = border[np.isfinite(border)]
+    finite_image = image[np.isfinite(image)]
+    if finite_border.size == 0 or finite_image.size == 0:
+        raise ValueError("Cannot estimate the AL5 disk from an empty continuum image")
+
+    background = float(np.median(finite_border))
+    bright = float(np.percentile(finite_image, 95.0))
+    threshold = background + 0.05 * (bright - background)
+    candidate = np.isfinite(image) & (image > threshold)
+
+    row_ids = np.flatnonzero(candidate.sum(axis=1) > max(8, int(0.10 * nx)))
+    col_ids = np.flatnonzero(candidate.sum(axis=0) > max(8, int(0.10 * ny)))
+    if row_ids.size == 0 or col_ids.size == 0:
+        raise ValueError("Cannot locate the AL5 solar disk from continuum intensity")
+
+    cy = 0.5 * (float(row_ids[0]) + float(row_ids[-1]))
+    cx = 0.5 * (float(col_ids[0]) + float(col_ids[-1]))
+    radius = 0.25 * (
+        float(row_ids[-1] - row_ids[0] + 1) + float(col_ids[-1] - col_ids[0] + 1)
+    )
+    yy, xx = np.ogrid[:ny, :nx]
+    return (xx - cx) ** 2 + (yy - cy) ** 2 <= (0.995 * radius) ** 2
+
+
+def prepare_hsos_raw_files(raw_paths: list[Path], out_dir: Path) -> list[Path]:
+    """Convert two-frame AL5 cubes to masked 2D magnetograms for the composer."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    prepared: list[Path] = []
+    converted = 0
+    for path in raw_paths:
+        with fits.open(path, memmap=False, ignore_missing_end=True) as hdul:
+            hdu = next((item for item in hdul if item.data is not None), None)
+            if hdu is None:
+                raise ValueError(f"No image data found in HSOS file: {path}")
+            data = np.asarray(hdu.data)
+            header = hdu.header.copy()
+
+        if data.ndim == 2:
+            prepared.append(path)
+            continue
+
+        continuum, magnetogram = extract_al5_magnetogram(data)
+        disk_mask = estimate_disk_mask(continuum)
+        magnetogram = magnetogram.astype(np.float32)
+        magnetogram[~disk_mask] = np.nan
+
+        output = out_dir / f"{path.stem}_mag.fits"
+        header["CONTENT"] = "HSOS AL5 longitudinal magnetogram proxy"
+        header.add_history("Converted AL5 frames using B_proxy=(frame0-frame1)/2.")
+        header.add_history("Solar disk estimated from (frame0+frame1)/2; off-disk pixels set to NaN.")
+        fits.PrimaryHDU(data=magnetogram, header=header).writeto(output, overwrite=True)
+        prepared.append(output)
+        converted += 1
+
+    if converted:
+        print(f"[HSOS AL5] prepared two-frame files: {converted}")
+    return prepared
 
 
 def prepare_hmi_for_legacy_reader(hmi_path: str | Path, out_dir: Path) -> Path:
@@ -101,7 +194,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="hsos_pipeline/runs/hsos_full_disk_run",
         help="Pipeline output directory. Subfolders fits/, vtk/, and support/ are created under it.",
     )
-    parser.add_argument("--file_glob", default="*.fits", help="Raw HSOS filename glob under --input_dir.")
+    parser.add_argument(
+        "--file_glob",
+        default="",
+        help="Optional raw HSOS filename glob. By default, *.fits, *.fit, and *.fts are all included.",
+    )
     parser.add_argument("--topk", type=int, default=10, help="Top geometry candidates retained during legacy search.")
     parser.add_argument(
         "--mode",
@@ -114,8 +211,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--product",
         choices=["raw", "smoothed", "calibrated"],
-        default="calibrated",
-        help="Which composed HSOS FITS product should be sent to PFSS/VTK.",
+        default="raw",
+        help=(
+            "Which composed HSOS FITS product should be sent to Level 1 and PFSS/VTK. "
+            "The default raw product preserves the composed map without spatial smoothing; "
+            "smoothed and calibrated are explicit diagnostic alternatives."
+        ),
     )
     parser.add_argument("--op", default="none", choices=["none", "rot180", "fliplr", "flipud"], help="Fixed-mode raw operation.")
     parser.add_argument("--lon_mode", default="plus", choices=["plus", "minus"], help="Fixed-mode Carrington longitude rule.")
@@ -219,6 +320,7 @@ def compose_fixed(composer_mod, composer, args):
 
 
 def run_pipeline(args) -> list[str]:
+    pipeline_started = time.perf_counter()
     composer_mod = _load_module("hsos_legacy_composer_pipeline_source", HSOS_COMPOSER_PATH)
 
     work_dir = Path(args.work_dir)
@@ -229,8 +331,11 @@ def run_pipeline(args) -> list[str]:
     vtk_dir.mkdir(parents=True, exist_ok=True)
     support_dir.mkdir(parents=True, exist_ok=True)
 
+    prepare_started = time.perf_counter()
     raw_paths = find_hsos_raw_files(args.input_dir, args.file_glob)
     hmi_prepared = prepare_hmi_for_legacy_reader(args.hmi, support_dir)
+    composer_paths = prepare_hsos_raw_files(raw_paths, support_dir / "hsos_prepared")
+    prepare_seconds = time.perf_counter() - prepare_started
 
     print("=" * 80)
     print("[1/2] HSOS raw full-disk FITS -> Carrington synoptic FITS products")
@@ -238,7 +343,8 @@ def run_pipeline(args) -> list[str]:
     print(f"Raw HSOS files: {len(raw_paths)}")
     print(f"HMI reference: {hmi_prepared}")
 
-    composer = composer_mod.HSOSComposerFast([str(p) for p in raw_paths], str(hmi_prepared))
+    composition_started = time.perf_counter()
+    composer = composer_mod.HSOSComposerFast([str(p) for p in composer_paths], str(hmi_prepared))
     if args.mode == "search":
         geom = composer_mod.search_best_geometry_fast(composer, topk=int(args.topk))
         smooth, hsos_full, hsos_wt = composer_mod.search_target_smoothing_fast(
@@ -257,6 +363,7 @@ def run_pipeline(args) -> list[str]:
         hsos_wt,
         target_display_a=float(args.target_a),
     )
+    composition_seconds = time.perf_counter() - composition_started
 
     pfss_input = choose_pfss_input(fits_dir, args.product)
     standard_name = fits_dir / "hsos_synoptic_br_cea.fits"
@@ -264,6 +371,7 @@ def run_pipeline(args) -> list[str]:
         shutil.copy2(pfss_input, standard_name)
 
     outputs = [str(standard_name)]
+    level1_started = time.perf_counter()
     level1 = build_level1_product(
         input_fits=standard_name,
         output_dir=work_dir / "level1",
@@ -273,7 +381,26 @@ def run_pipeline(args) -> list[str]:
         write_png=not args.skip_level1_png,
         vabs=float(args.level1_vabs),
     )
+    level1_seconds = time.perf_counter() - level1_started
     outputs.extend(level1.output_paths())
+    timing_dir = work_dir / "qc"
+    timing_dir.mkdir(parents=True, exist_ok=True)
+    timing_path = timing_dir / "hsos_composition_timing.json"
+    timing = {
+        "source": "HSOS",
+        "carrington_rotation": int(args.cr) if args.cr is not None else None,
+        "input_route": "full-disk reconstruction",
+        "raw_file_count": len(raw_paths),
+        "raw_prepare_seconds": float(prepare_seconds),
+        "synoptic_composition_seconds": float(composition_seconds),
+        "level1_seconds": float(level1_seconds),
+        "pipeline_to_level1_seconds": float(time.perf_counter() - pipeline_started),
+        "composition_mode": args.mode,
+        "selected_product": args.product,
+    }
+    with open(timing_path, "w", encoding="utf-8") as handle:
+        json.dump(timing, handle, indent=2, ensure_ascii=False)
+    outputs.append(str(timing_path))
     print("=" * 80)
     print("[HSOS] composed synoptic product selected for PFSS")
     print("=" * 80)

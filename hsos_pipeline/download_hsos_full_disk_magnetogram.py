@@ -32,7 +32,7 @@ import requests
 from sunpy.coordinates import sun as suncoord
 
 
-DEFAULT_BASE_URL = "http://sun.bao.ac.cn/hsos_data/full_disk/magnetogram/"
+DEFAULT_BASE_URL = "https://sun.bao.ac.cn/hsos_data/full_disk/magnetogram/"
 
 
 class LinkParser(HTMLParser):
@@ -119,6 +119,8 @@ def filter_fits_links(links: list[str], kind: str) -> list[str]:
         return [x for x in fits_links if re.search(r"C2\.fit(?:s)?(?:\.gz)?$", x, re.IGNORECASE)]
     if kind == "c3":
         return [x for x in fits_links if re.search(r"C3\.fit(?:s)?(?:\.gz)?$", x, re.IGNORECASE)]
+    if kind == "al5":
+        return [x for x in fits_links if re.search(r"P00AL5\.fit(?:s)?(?:\.gz)?$", x, re.IGNORECASE)]
     raise ValueError(f"Unknown kind: {kind}")
 
 
@@ -192,7 +194,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--end", help="End date, YYYY-MM-DD. Alternative to --cr.")
     parser.add_argument("--out", default="hsos_pipeline/downloads/full_disk", help="Output directory.")
     parser.add_argument("--base_url", default=DEFAULT_BASE_URL, help="Base directory URL.")
-    parser.add_argument("--kind", choices=["c2", "c3", "all"], default="c2", help="Which FITS product suffix to download.")
+    parser.add_argument(
+        "--kind",
+        choices=["c2", "c3", "al5", "all"],
+        default="c2",
+        help="Which FITS product suffix to download. Use al5 for older P00AL5.fit archives such as CR2144.",
+    )
     parser.add_argument("--max_per_day", type=int, default=0, help="Limit files per day; 0 means no limit.")
     parser.add_argument("--overwrite", action="store_true", help="Overwrite existing files.")
     parser.add_argument("--keep_gz", action="store_true", help="Keep .gz files after extraction.")

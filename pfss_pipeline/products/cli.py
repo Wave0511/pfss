@@ -40,6 +40,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--calibration-lat-limit", type=float, default=60.0, help="ODR latitude limit in degrees.")
     parser.add_argument("--max-odr-points", type=int, default=100000)
     parser.add_argument("--skip-cross-source", action="store_true", help="Skip pairwise and HMI-reference diagnostics.")
+    parser.add_argument(
+        "--neutral-radii",
+        type=float,
+        nargs="+",
+        default=(1.0, 1.25, 1.5, 2.0, 2.5),
+        help="Radii in R_sun for Br=0 diagnostics; first must be 1.0 and last must equal --rss.",
+    )
+    parser.add_argument("--neutral-sigma-cells", type=float, default=1.0)
+    parser.add_argument("--neutral-min-points", type=int, default=4)
+    parser.add_argument("--neutral-min-length-deg", type=float, default=1.0)
     return parser
 
 
@@ -60,6 +70,10 @@ def main() -> None:
         calibration_latitude_limit_deg=float(args.calibration_lat_limit),
         max_odr_points=int(args.max_odr_points),
         cross_source=not bool(args.skip_cross_source),
+        neutral_line_radii_rsun=tuple(float(value) for value in args.neutral_radii),
+        neutral_line_sigma_cells=float(args.neutral_sigma_cells),
+        neutral_line_minimum_points=int(args.neutral_min_points),
+        neutral_line_minimum_length_deg=float(args.neutral_min_length_deg),
     )
     run_publication_products(args.level1, config)
 

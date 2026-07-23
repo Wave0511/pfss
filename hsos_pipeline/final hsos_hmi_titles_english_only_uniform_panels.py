@@ -1080,10 +1080,12 @@ def fill_synoptic_gaps_for_display(data: np.ndarray, weight: np.ndarray | None =
     return out.astype(np.float32)
 
 
-def plot_single_synoptic_map(out_path, data, title_zh, title_en, cbar_label_zh="磁场强度 $B_r$ (Gauss)", cbar_label_en="Magnetic field $B_r$ (Gauss)", display_weight=None):
+def plot_single_synoptic_map(out_path, data, title_zh, title_en, cbar_label_zh="磁场强度 $B_r$ (Gauss)", cbar_label_en="Magnetic field $B_r$ (Gauss)", display_weight=None, flip_longitude=False):
     """保存单独的综合磁图，风格接近用户给出的示意图。
     注意：这里只对显示图做缺口补齐，不改变原始数值结果。"""
     data_plot = fill_synoptic_gaps_for_display(data, display_weight)
+    if flip_longitude:
+        data_plot = np.fliplr(data_plot)
     vlim = robust_limits(data_plot, q=99.5, default=10.0)
     fig, ax = plt.subplots(figsize=(16, 6), constrained_layout=True)
     im = ax.imshow(
@@ -1114,6 +1116,7 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
     os.makedirs(out_dir, exist_ok=True)
 
     cr_label = common_cr_label((composer.hmi_path, composer.hmi_header))
+    display_flip_longitude = float(composer.hmi_header.get("CDELT1", 1.0)) < 0.0
 
     hsos_full = np.roll(hsos_full, smooth.roll_full, axis=1)
     hsos_wt = np.roll(hsos_wt, smooth.roll_full, axis=1)
@@ -1182,6 +1185,7 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
         "HSOS Synoptic Map",
         f"{cr_label} | HSOS Synoptic $B_r$",
         display_weight=hsos_wt,
+        flip_longitude=display_flip_longitude,
     )
     plot_single_synoptic_map(
         os.path.join(out_dir, "hsos_synoptic_smoothed_map.png"),
@@ -1189,6 +1193,7 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
         "HSOS Synoptic Map",
         f"{cr_label} | HSOS Synoptic $B_r$",
         display_weight=hsos_wt,
+        flip_longitude=display_flip_longitude,
     )
     plot_single_synoptic_map(
         os.path.join(out_dir, "hsos_synoptic_smoothed_calibrated_map.png"),
@@ -1196,12 +1201,14 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
         "HSOS Synoptic Map",
         f"{cr_label} | HSOS Synoptic $B_r$",
         display_weight=hsos_wt,
+        flip_longitude=display_flip_longitude,
     )
     plot_single_synoptic_map(
         os.path.join(out_dir, "hmi_synoptic_smoothed_map.png"),
         hmi_sm,
         "HMI Synoptic Map",
         f"{cr_label} | HMI Synoptic $B_r$",
+        flip_longitude=display_flip_longitude,
     )
 
     # 1) 真正的全日面残差图（改为物理经纬度坐标，而不是像素索引）
@@ -1209,6 +1216,9 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
     #    计算与保存到 FITS/NPY 的结果仍使用原始 hsos_cal_sm / residual_sm。
     hsos_cal_sm_display = fill_synoptic_gaps_for_display(hsos_cal_sm, hsos_wt)
     residual_sm_display = hmi_sm - hsos_cal_sm_display
+    hmi_sm_plot = np.fliplr(hmi_sm) if display_flip_longitude else hmi_sm
+    hsos_cal_sm_plot = np.fliplr(hsos_cal_sm_display) if display_flip_longitude else hsos_cal_sm_display
+    residual_sm_plot = np.fliplr(residual_sm_display) if display_flip_longitude else residual_sm_display
 
     vlim = robust_limits(np.concatenate([hsos_cal_sm_display[np.isfinite(hsos_cal_sm_display)], hmi_sm[np.isfinite(hmi_sm)]]), q=99.0, default=20.0)
     rlim = robust_limits(residual_sm_display, q=99.0, default=10.0)
@@ -1227,7 +1237,7 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
     cax2 = fig.add_subplot(gs[2, 1])
 
     im0 = ax0.imshow(
-        hsos_cal_sm_display,
+        hsos_cal_sm_plot,
         origin="lower",
         aspect="auto",
         cmap="gray",
@@ -1240,7 +1250,7 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
     cbar0.set_label("Br (Gauss)")
 
     im1 = ax1.imshow(
-        hmi_sm,
+        hmi_sm_plot,
         origin="lower",
         aspect="auto",
         cmap="gray",
@@ -1253,7 +1263,7 @@ def save_results(out_dir, composer: HSOSComposerFast, geom: GeometryParams, smoo
     cbar1.set_label("Br (Gauss)")
 
     im2 = ax2.imshow(
-        residual_sm_display,
+        residual_sm_plot,
         origin="lower",
         aspect="auto",
         cmap="bwr",

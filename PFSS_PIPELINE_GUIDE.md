@@ -19,8 +19,9 @@ gong_pipeline/
   FITS/PNG/QC -> PFSS/VTK workflow.
 
 hsos_pipeline/
-  HSOS raw full-disk downloader and HSOS raw full-disk -> Carrington synoptic
-  map -> Level 1 FITS/PNG/QC -> PFSS/VTK workflow.
+  Official HSOS hsos_fd_CR<CR>.fits downloader and synoptic map -> Level 1
+  FITS/PNG/QC -> PFSS/VTK workflow. Raw full-disk reconstruction is optional
+  and is not the default publication boundary.
 
 odr_pipeline/
   Optional cross-calibration correction workflow. It fits HMI = intercept +

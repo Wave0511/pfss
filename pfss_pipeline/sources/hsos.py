@@ -9,13 +9,66 @@ from pfss_pipeline.runner import RunContext, python_cmd
 
 
 def run(ctx: RunContext, args) -> None:
+    if args.hsos_input == "synoptic":
+        _run_official_synoptic(ctx, args)
+        return
+    _run_full_disk_reconstruction(ctx, args)
+
+
+def _run_official_synoptic(ctx: RunContext, args) -> None:
     source = "hsos"
-    download_dir = ctx.downloads_dir / "hsos_full_disk"
+    download_dir = ctx.downloads_dir / "hsos_synoptic"
     output_dir = ctx.outputs_dir / source
     download_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    if "download" in ctx.steps:
+    explicit_map = Path(args.hsos_map) if getattr(args, "hsos_map", None) else None
+
+    if "download" in ctx.steps and explicit_map is None:
+        cmd = python_cmd(
+            ctx.project_root / "hsos_pipeline" / "download_hsos_synoptic.py",
+            "--cr",
+            ctx.cr,
+            "--out",
+            download_dir,
+        )
+        ctx.run(source, "download", cmd, "hsos_download.log")
+
+    if "run" in ctx.steps:
+        official_map = explicit_map or download_dir / f"hsos_fd_CR{ctx.cr}.fits"
+        if not official_map.exists():
+            candidates = sorted(download_dir.glob(f"*CR{ctx.cr}*.fits"))
+            if not candidates:
+                raise FileNotFoundError(f"Official HSOS synoptic map not found: {official_map}")
+            official_map = candidates[0]
+
+        cmd = python_cmd(
+            ctx.project_root / "hsos_pipeline" / "run_hsos_pipeline.py",
+            "--map",
+            official_map,
+            "--work_dir",
+            output_dir,
+            "--cr",
+            ctx.cr,
+        )
+        if args.skip_sphere:
+            cmd.append("--skip_sphere")
+        if args.skip_field_lines:
+            cmd.append("--skip_field_lines")
+        cmd.extend(_level1_args(args))
+        cmd.extend(_pfss_args(args))
+        ctx.run(source, "run", cmd, "hsos_pipeline.log")
+
+
+def _run_full_disk_reconstruction(ctx: RunContext, args) -> None:
+    source = "hsos"
+    explicit_input_dir = Path(args.hsos_full_disk_dir) if getattr(args, "hsos_full_disk_dir", None) else None
+    download_dir = explicit_input_dir or ctx.downloads_dir / "hsos_full_disk"
+    output_dir = ctx.outputs_dir / source
+    download_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    if "download" in ctx.steps and explicit_input_dir is None:
         cmd = python_cmd(
             ctx.project_root / "hsos_pipeline" / "download_hsos_full_disk_magnetogram.py",
             "--cr",
@@ -37,7 +90,7 @@ def run(ctx: RunContext, args) -> None:
             if candidates:
                 hmi_ref = str(candidates[0])
         if not hmi_ref:
-            raise ValueError("HSOS run requires --hsos-hmi-reference or --hmi-map.")
+            raise ValueError("HSOS full-disk reconstruction requires --hsos-hmi-reference or --hmi-map.")
 
         cmd = python_cmd(
             ctx.project_root / "hsos_pipeline" / "run_hsos_full_disk_pipeline.py",
@@ -58,6 +111,8 @@ def run(ctx: RunContext, args) -> None:
             cmd.append("--skip_sphere")
         if args.skip_field_lines:
             cmd.append("--skip_field_lines")
+        if not args.legacy_direct_products:
+            cmd.append("--skip_vtk")
         cmd.extend(_level1_args(args))
         cmd.extend(_pfss_args(args))
         ctx.run(source, "run", cmd, "hsos_pipeline.log")

@@ -1,0 +1,40 @@
+{
+  "output_dir": "runs/dual_rotation_publication_cr2144_cr2200",
+  "acquisition_mode": "preexisting_local_archives",
+  "model": {
+    "level1_nlat": 360,
+    "level1_nlon": 720,
+    "level1_vabs": 25.0,
+    "nrho": 40,
+    "rss": 2.5,
+    "nseeds": 1200,
+    "seed_mode": "balanced",
+    "max_steps": 6000,
+    "neutral_radii_rsun": [1.0, 1.25, 1.5, 2.0, 2.5],
+    "neutral_sigma_cells": 1.0,
+    "neutral_minimum_points": 4,
+    "neutral_minimum_length_deg": 1.0
+  },
+  "runs": [
+    {
+      "cr": 2144,
+      "steps": "run",
+      "hmi_map": "runs/cr2144_standard/downloads/hmi/hmi.synoptic_mr_polfil_720s.2144.Mr_polfil.fits",
+      "gong_map": "runs/cr2144_standard/downloads/gong/zqs/201312/mrzqs131205/mrzqs131205t1204c2144_118.fits",
+      "hsos_input": "synoptic",
+      "hsos_map": "runs/cr2144_standard/downloads/hsos_synoptic/hsos_fd_CR2144.fits"
+    },
+    {
+      "cr": 2200,
+      "steps": "run",
+      "hmi_map": "runs/cr2200_standard/outputs/hmi/fits/hmi.synoptic_mr_polfil_720s.2200.Mr_polfil.fits",
+      "gong_map": "runs/cr2200_standard/downloads/gong/mrzqs180207t1914c2200_148.fits",
+      "hsos_input": "full-disk",
+      "hsos_full_disk_dir": "D:/pfss2/standard_runs/cr2200_20260711_125922/downloads/hsos_full_disk",
+      "hsos_hmi_reference": "runs/cr2200_standard/outputs/hmi/fits/hmi.synoptic_mr_polfil_720s.2200.Mr_polfil.fits",
+      "hsos_mode": "search",
+      "hsos_product": "raw",
+      "hsos_kind": "c2"
+    }
+  ]
+}

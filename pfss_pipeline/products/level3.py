@@ -246,6 +246,7 @@ def write_level3_product(pfss_output, level1_path: Path, level1_data: np.ndarray
                          source: str, cr: int, output_dir: str | Path, nseeds: int = 1200,
                          seed_mode: str = "balanced", random_seed: int = 2026, max_steps: int | None = 6000,
                          keep_ambiguous: bool = True) -> Level3Product:
+    stage_started = time.perf_counter()
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = product_stem(cr, source)
@@ -322,6 +323,8 @@ def write_level3_product(pfss_output, level1_path: Path, level1_data: np.ndarray
         },
         "max_steps": int(max_steps) if max_steps is not None else None,
         "trace_seconds": float(trace_seconds),
+        "write_and_diagnostics_seconds": float(time.perf_counter() - stage_started - trace_seconds),
+        "stage_seconds": float(time.perf_counter() - stage_started),
         "trace_quality_warning": (
             f"{unexported_count} traced seeds did not produce exportable VTK polylines; see seed trace_point_count."
             if unexported_count > 0

@@ -1,0 +1,38 @@
+{
+  "product_level": 2,
+  "source": "HMI",
+  "carrington_rotation": 2144,
+  "input_level1_file": "CR2144_HMI_level1_standardized_br.fits",
+  "input_level1_sha256": "912b3bf23ff2eed70481d2bba358465c823d5f4038a446bc8da66b3f60837a48",
+  "hdf5_file": "CR2144_HMI_level2_pfss_native_grid.h5",
+  "hdf5_sha256": "8571bb5d77eb82b1f4e1c2b4efd09b964eba78bb03a60d6c5fefbeef4d35c019",
+  "source_surface_fits": "CR2144_HMI_level2_source_surface_br.fits",
+  "source_surface_sha256": "9d210978763de068f286235e24efef2541b0ad760f2de74f4bf4319bdb880fbf",
+  "nrho": 40,
+  "rss_rsun": 2.5,
+  "native_component_shapes_phi_s_r": {
+    "br": [
+      720,
+      360,
+      41
+    ],
+    "btheta": [
+      720,
+      361,
+      40
+    ],
+    "bphi": [
+      721,
+      360,
+      40
+    ]
+  },
+  "stored_component_dimension_order": "radius,sin_latitude,carrington_longitude",
+  "boundary_reproduction_rmse_g": 7.214114436581054e-10,
+  "boundary_reproduction_max_abs_g": 9.659979482989911e-10,
+  "max_abs_signed_flux_g_sr_rsun2": 5.643619497866589e-14,
+  "photosphere_unsigned_flux_g_sr_rsun2": 112.45560862417297,
+  "source_surface_unsigned_flux_g_sr_rsun2": 2.9574439993046524,
+  "solve_seconds": 23.535633899999084,
+  "write_seconds": 3.935749600001145
+}

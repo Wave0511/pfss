@@ -1,0 +1,39 @@
+{
+  "product_level": 4,
+  "source": "HMI",
+  "carrington_rotation": 2144,
+  "input_level1_file": "CR2144_HMI_level1_standardized_br.fits",
+  "input_level1_sha256": "912b3bf23ff2eed70481d2bba358465c823d5f4038a446bc8da66b3f60837a48",
+  "valid_level1_fraction": 1.0,
+  "level2_boundary_reproduction_rmse_g": 7.214114436581054e-10,
+  "level2_boundary_reproduction_max_abs_g": 9.659979482989911e-10,
+  "max_abs_signed_flux_g_sr_rsun2": 5.643619497866589e-14,
+  "photosphere_unsigned_flux_g_sr_rsun2": 112.45560862417297,
+  "source_surface_unsigned_flux_g_sr_rsun2": 2.9574439993046524,
+  "outermost_cell_center_tangential_rms_g": 3.368635930692786e-14,
+  "source_surface_radial_rms_g": 0.0468537542869037,
+  "outer_tangential_to_source_surface_radial_rms_ratio": 7.189681983785808e-13,
+  "line_class_counts": {
+    "closed": 1098,
+    "open_positive": 14,
+    "open_negative": 9,
+    "ambiguous": 0
+  },
+  "line_class_fractions": {
+    "closed": 0.9794826048171276,
+    "open_positive": 0.012488849241748439,
+    "open_negative": 0.008028545941123996,
+    "ambiguous": 0.0
+  },
+  "trace_export_fraction": 0.9341666666666667,
+  "unexported_or_degenerate_line_count": 79,
+  "trace_quality_warning": "79 traced seeds did not produce exportable VTK polylines; see seed trace_point_count.",
+  "radial_profile_csv": "CR2144_HMI_level4_radial_flux_profile.csv",
+  "radial_profile_csv_sha256": "1228b5cc552d2e21edaa5dd7dbebfce01fa7ddc7dbbcd72bd37e5a4d94654f95",
+  "quicklook_png": "CR2144_HMI_level4_pfss_diagnostics.png",
+  "quicklook_png_sha256": "d25bc4466ac09b3db93f86347bf5bec02f9950d5dba2bd8cffd183beea4be2e0",
+  "notes": {
+    "signed_flux": "Includes r^2 and should remain close to zero for a flux-balanced PFSS solution.",
+    "outer_tangential": "Sampled at the outermost tangential-component cell center, not exactly on the source-surface face."
+  }
+}

@@ -702,6 +702,7 @@ def save_results(out_dir, comp: HMIGONGComparator, geom: GeometryParams, smooth:
     fits.writeto(os.path.join(out_dir, "residual_map_smoothed.fits"), residual_sm.astype(np.float32), header=out_hdr, overwrite=True)
 
     cr_label = common_cr_label((comp.hmi_path, comp.hmi_header), (comp.gong_path, comp.gong_header))
+    display_flip_longitude = float(comp.hmi_header.get("CDELT1", 1.0)) < 0.0
 
     result_dict = {
         "hmi_file": os.path.basename(comp.hmi_path),
@@ -735,19 +736,24 @@ def save_results(out_dir, comp: HMIGONGComparator, geom: GeometryParams, smooth:
     ]), q=99.0, default=20.0)
     rlim = robust_limits(residual_sm, q=99.0, default=10.0)
 
+    gong_cal_sm_plot = np.fliplr(gong_cal_sm) if display_flip_longitude else gong_cal_sm
+    gong_sm_plot = np.fliplr(gong_sm) if display_flip_longitude else gong_sm
+    hmi_sm_plot = np.fliplr(hmi_sm) if display_flip_longitude else hmi_sm
+    residual_sm_plot = np.fliplr(residual_sm) if display_flip_longitude else residual_sm
+
     extent = [0, 360, -90, 90]
     fig, axes = plt.subplots(3, 1, figsize=(16, 10), constrained_layout=True)
-    im0 = axes[0].imshow(gong_cal_sm, origin="lower", aspect="auto", cmap="gray", vmin=-vlim, vmax=vlim, extent=extent)
+    im0 = axes[0].imshow(gong_cal_sm_plot, origin="lower", aspect="auto", cmap="gray", vmin=-vlim, vmax=vlim, extent=extent)
     axes[0].set_title(f"{cr_label} | GONG Synoptic $B_r$")
     cbar0 = plt.colorbar(im0, ax=axes[0], fraction=0.015, pad=0.01)
     cbar0.set_label("$B_r$ (Gauss)")
 
-    im1 = axes[1].imshow(hmi_sm, origin="lower", aspect="auto", cmap="gray", vmin=-vlim, vmax=vlim, extent=extent)
+    im1 = axes[1].imshow(hmi_sm_plot, origin="lower", aspect="auto", cmap="gray", vmin=-vlim, vmax=vlim, extent=extent)
     axes[1].set_title(f"{cr_label} | HMI Synoptic $B_r$")
     cbar1 = plt.colorbar(im1, ax=axes[1], fraction=0.015, pad=0.01)
     cbar1.set_label("$B_r$ (Gauss)")
 
-    im2 = axes[2].imshow(residual_sm, origin="lower", aspect="auto", cmap="bwr", vmin=-rlim, vmax=rlim, extent=extent)
+    im2 = axes[2].imshow(residual_sm_plot, origin="lower", aspect="auto", cmap="bwr", vmin=-rlim, vmax=rlim, extent=extent)
     axes[2].set_title(f"{cr_label} | HMI vs GONG Residual Map")
     cbar2 = plt.colorbar(im2, ax=axes[2], fraction=0.015, pad=0.01)
     cbar2.set_label("Residual $B_r$ (Gauss)")
@@ -807,17 +813,17 @@ def save_results(out_dir, comp: HMIGONGComparator, geom: GeometryParams, smooth:
 
     plot_synoptic_example_style(
         os.path.join(out_dir, "hmi_synoptic_like_example.png"),
-        hmi_sm,
+        hmi_sm_plot,
         f"{cr_label} | HMI Synoptic $B_r$"
     )
     plot_synoptic_example_style(
         os.path.join(out_dir, "gong_synoptic_like_example.png"),
-        gong_sm,
+        gong_sm_plot,
         f"{cr_label} | GONG Synoptic $B_r$"
     )
     plot_dual_synoptic_example_style(
         os.path.join(out_dir, "hmi_vs_gong_dual_synoptic_like_example.png"),
-        hmi_sm, gong_sm,
+        hmi_sm_plot, gong_sm_plot,
         f"{cr_label} | HMI Synoptic $B_r$",
         f"{cr_label} | GONG Synoptic $B_r$"
     )

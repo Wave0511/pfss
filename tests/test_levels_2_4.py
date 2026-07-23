@@ -11,6 +11,7 @@ from astropy.io import fits
 
 from pfss_pipeline.products.level3 import cea_cell_surface
 from pfss_pipeline.products.level4 import pair_metrics
+from pfss_pipeline.products.neutral_lines import extract_zero_contours, smooth_for_contours
 from pfss_pipeline.products.runner import ProductRunConfig, run_publication_products
 
 
@@ -60,6 +61,17 @@ class ProductTests(unittest.TestCase):
         radius = np.linalg.norm(surface.points, axis=1)
         np.testing.assert_allclose(radius, 1.0, atol=1e-6)
 
+    def test_neutral_line_extraction_is_periodic_and_finite(self):
+        nlat, nlon = 24, 48
+        longitude = (np.arange(nlon) + 0.5) * 360.0 / nlon
+        latitude = np.linspace(-1.0, 1.0, nlat)[:, None]
+        values = latitude + 0.2 * np.cos(np.deg2rad(longitude))[None, :]
+        smoothed = smooth_for_contours(values, np.ones(values.shape, dtype=bool), sigma_cells=1.0)
+        contours = extract_zero_contours(smoothed, 1.0, minimum_points=4, minimum_length_deg=1.0)
+        self.assertGreater(len(contours), 0)
+        self.assertTrue(all(np.all(np.isfinite(item["latitude_deg"])) for item in contours))
+        self.assertTrue(all(item["length_deg"] > 0.0 for item in contours))
+
     def test_small_end_to_end_publication_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -91,6 +103,18 @@ class ProductTests(unittest.TestCase):
             self.assertIn("length_rsun", field_lines.cell_data)
             self.assertIn("seed_id", field_lines.cell_data)
             self.assertTrue((output / "hmi" / "level4" / "CR2200_HMI_level4_qc.json").is_file())
+            self.assertTrue(
+                (output / "hmi" / "level4" / "CR2200_HMI_level4_neutral_line_fields.fits").is_file()
+            )
+            self.assertTrue(
+                (output / "hmi" / "level4" / "CR2200_HMI_level4_neutral_line_coordinates.csv").is_file()
+            )
+            self.assertTrue(
+                (output / "hmi" / "level4" / "CR2200_HMI_level4_neutral_lines.png").is_file()
+            )
+            self.assertTrue(
+                (output / "hmi" / "level4" / "CR2200_HMI_level4_neutral_lines_qc.json").is_file()
+            )
 
 
 if __name__ == "__main__":

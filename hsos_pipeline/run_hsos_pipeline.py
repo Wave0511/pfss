@@ -134,6 +134,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Fail if CTYPE1/CTYPE2 do not look like a synoptic CEA map.",
     )
     add_level1_arguments(parser)
+    parser.add_argument(
+        "--level1_no_hsos_lon_flip",
+        action="store_true",
+        help=(
+            "Disable the official-HSOS longitude-axis flip used to match the "
+            "common HMI/GONG Carrington orientation."
+        ),
+    )
 
     parser.add_argument("--skip_sphere", action="store_true", help="Do not generate the photospheric sphere VTK.")
     parser.add_argument("--sphere_radius", type=float, default=1.0, help="Sphere radius in Rsun.")
@@ -198,6 +206,8 @@ def run_pipeline(args) -> list[str]:
         output_shape=(int(args.level1_nlat), int(args.level1_nlon)),
         write_png=not args.skip_level1_png,
         vabs=float(args.level1_vabs),
+        flip_longitude=not args.level1_no_hsos_lon_flip,
+        invalid_sentinel=-32767.0,
     )
     outputs.extend(level1.output_paths())
 

@@ -1,28 +1,46 @@
 # HSOS Pipeline
 
-This folder contains HSOS download helpers and a direct HSOS synoptic-FITS to
-VTK pipeline.
+This folder contains the official HSOS synoptic-map downloader and pipeline,
+plus a separate raw full-disk reconstruction workflow.
 
-Important:
+The publication examples preserve their actual HSOS provenance: CR2144 uses
+the official HSOS Carrington synoptic product, while CR2200 uses a synoptic map
+reconstructed from 135 archived full-disk C2 magnetograms. Both routes end at
+the same formal Level 1 interface:
 
 ```text
-Use this direct pipeline only when the downloaded HSOS file is already a
-2D synoptic / CEA magnetic map.
+official HSOS synoptic FITS OR reconstructed full-disk synoptic FITS
+  -> common-grid longitude-normalized, flux-balanced Level 1 FITS/PNG/QC
+  -> formal Level 2 PFSS -> Level 3 VTP -> Level 4 diagnostics
 ```
 
-If the HSOS file is still a raw full-disk frame, it still needs composition or
-calibration first. The optional `final hsos_hmi_titles_english_only_uniform_panels.py`
-script is copied here for that separate purpose, but it is not imported or run
-by `run_hsos_pipeline.py`.
+The unified controller selects this route by default with
+`--hsos-input synoptic`. It downloads from the official HSOS synoptic archive.
+The official HSOS array is reversed along Carrington longitude after the
+conservative Level 1 remap so that solar structures follow the same stored
+longitude convention as the HMI and GONG Level 1 FITS. The decision was
+validated independently against both references for CR2144. The Level 1 FITS
+records this operation as `LONFLIP = T`; use
+`--level1_no_hsos_lon_flip` only for orientation diagnostics.
+Official maps such as CR2246 use `-32767` for pixels outside their supplied
+latitude coverage. The HSOS Level 1 route treats that value as missing data,
+records `INVAL`/`NINVAL` in the output FITS, and retains the remapped validity
+mask before filling the PFSS boundary grid.
+Raw full-disk composition is selected explicitly with `--hsos-input full-disk`.
+For CR2200 the C2 longitudinal magnetograms are mapped and weighted directly;
+the resulting unsmoothed reconstruction is the Level 1 source map. The older
+two-frame AL5 difference proxy remains a legacy route and must not be described
+as a calibrated magnetic-field measurement.
 
-Pipeline:
+Official Level 1 download and run:
 
-```text
-raw HSOS full-disk FITS
-  -> HSOS Carrington synoptic Br CEA FITS
-  -> common-grid flux-balanced Level 1 FITS/PNG/QC
-  -> photospheric sphere VTP
-  -> PFSS magnetic field-line VTP
+```powershell
+python -m pfss_pipeline.cli run `
+  --source hsos `
+  --cr 2144 `
+  --hsos-input synoptic `
+  --skip-sphere `
+  --skip-field-lines
 ```
 
 The direct synoptic-FITS route is also available:
@@ -33,8 +51,7 @@ downloaded HSOS synoptic FITS
   -> PFSS magnetic field-line VTP
 ```
 
-For consistency with the earlier two-script HSOS workflow, download raw
-full-disk HSOS files first:
+Legacy reconstruction only: download raw full-disk HSOS files:
 
 ```powershell
 python hsos_pipeline\download_hsos_full_disk_magnetogram.py `
@@ -73,7 +90,7 @@ python hsos_pipeline\run_hsos_full_disk_pipeline.py `
   --skip_field_lines
 ```
 
-Optional: download already-composed HSOS synoptic FITS by Carrington rotation:
+Download the official HSOS synoptic FITS by Carrington rotation:
 
 ```powershell
 python hsos_pipeline\download_hsos_synoptic.py --list_available

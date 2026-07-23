@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,9 @@ class CommandRecord:
     command: list[str]
     log_path: str
     returncode: int
+    started_utc: str
+    finished_utc: str
+    wall_seconds: float
 
 
 @dataclass
@@ -53,6 +57,8 @@ class RunContext:
         log_path = self.logs_dir / log_name
         log_path.parent.mkdir(parents=True, exist_ok=True)
         print(f"[{source}:{step}] {' '.join(command)}")
+        started_utc = datetime.now(timezone.utc)
+        started = time.perf_counter()
         with open(log_path, "w", encoding="utf-8", errors="replace") as log:
             proc = subprocess.run(
                 command,
@@ -62,6 +68,8 @@ class RunContext:
                 text=True,
                 shell=False,
             )
+        wall_seconds = time.perf_counter() - started
+        finished_utc = datetime.now(timezone.utc)
         self.records.append(
             CommandRecord(
                 source=source,
@@ -69,6 +77,9 @@ class RunContext:
                 command=command,
                 log_path=str(log_path),
                 returncode=int(proc.returncode),
+                started_utc=started_utc.isoformat(),
+                finished_utc=finished_utc.isoformat(),
+                wall_seconds=float(wall_seconds),
             )
         )
         if proc.returncode != 0:

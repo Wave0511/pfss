@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pfss_pipeline.runner import RunContext, python_cmd
 
 
@@ -13,7 +15,9 @@ def run(ctx: RunContext, args) -> None:
     download_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    if "download" in ctx.steps:
+    gong_map = Path(args.gong_map) if getattr(args, "gong_map", None) else None
+
+    if "download" in ctx.steps and gong_map is None:
         cmd = python_cmd(
             ctx.project_root / "gong_pipeline" / "download_gong_synoptic.py",
             "--cr",
@@ -28,15 +32,12 @@ def run(ctx: RunContext, args) -> None:
         ctx.run(source, "download", cmd, "gong_download.log")
 
     if "run" in ctx.steps:
-        cmd = python_cmd(
-            ctx.project_root / "gong_pipeline" / "run_gong_pipeline.py",
-            "--cr",
-            ctx.cr,
-            "--gong_root",
-            download_dir,
-            "--work_dir",
-            output_dir,
-        )
+        cmd = python_cmd(ctx.project_root / "gong_pipeline" / "run_gong_pipeline.py")
+        if gong_map is not None:
+            cmd.extend(["--map", str(gong_map)])
+        else:
+            cmd.extend(["--cr", str(ctx.cr), "--gong_root", str(download_dir)])
+        cmd.extend(["--work_dir", str(output_dir)])
         if args.skip_sphere:
             cmd.append("--skip_sphere")
         if args.skip_field_lines:
