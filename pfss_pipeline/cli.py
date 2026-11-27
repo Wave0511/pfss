@@ -120,6 +120,12 @@ def build_parser() -> argparse.ArgumentParser:
     batch = sub.add_parser("batch", help="Run a sequential multi-rotation publication batch from JSON config.")
     batch.add_argument("--config", required=True, help="Dual-rotation JSON configuration file.")
     batch.add_argument("--out", default=None, help="Override the batch output directory.")
+    fieldlines = sub.add_parser("fieldlines", help="Selected G4 shared-low-order field-line workflow (default), without overwriting historical products.")
+    fieldlines.add_argument("--config", default=str(Path(__file__).resolve().parent / "configs/shared_loworder_cr2200_cr2284.json"))
+    fieldlines.add_argument("--out")
+    fieldlines.add_argument("--mode", choices=("shared-loworder", "independent"), default="shared-loworder")
+    fieldlines.add_argument("--prepare-only", action="store_true")
+    fieldlines.add_argument("--no-render", action="store_true")
     return parser
 
 
@@ -210,6 +216,10 @@ def main() -> None:
         from pfss_pipeline.batch import run_batch
 
         run_batch(args.config, args.out)
+    elif args.command == "fieldlines":
+        from pfss_pipeline.constrained_fieldlines import run
+
+        run(args.config, args.out, args.mode, args.prepare_only, not args.no_render)
 
 
 if __name__ == "__main__":

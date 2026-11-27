@@ -1,6 +1,11 @@
 # Formal publication product chain
 
-The paper and released dataset use one canonical dependency chain:
+The selected shared-low-order field-line workflow is a separately labelled
+model experiment: `python run_fieldlines.py`. It does not overwrite this
+independent product chain or claim that old Level 4 diagnostics belong to
+its new boundary. See [FIELDLINE_WORKFLOW.md](../FIELDLINE_WORKFLOW.md).
+
+The independent workflow uses one canonical dependency chain:
 
 ```text
 source archive
@@ -43,11 +48,35 @@ and VTP schema for every source.
 - Field-line seeds: 1200, balanced mode
 - Random seed: 2026
 - Maximum tracing steps: 6000
-- Cross-source ODR: 2 x 2 Level 1 cell averages, latitude within +/-60 degrees,
-  and absolute field clipped at 25 G
+- Cross-source ODR: non-overlapping block averages reduced to a 180 x 360 block
+  grid, at least 75% pairwise common support per block, block centres within
+  +/-60 degrees latitude, no field-strength cut, equal implicit weights, and no
+  correlation-selected flip or longitude roll. On the 360 x 720 Level 1 grid
+  that is a 2 x 2 block; on a 1440 x 3600 comparison grid the same block grid
+  is 8 x 10. HMI is always the dependent variable.
 - Level 4 neutral-line radii: 1.0, 1.25, 1.5, 2.0, and 2.5 solar radii
 - Neutral-line extraction: normalized Gaussian smoothing with sigma = 1 CEA
   cell, periodic longitude, and a minimum retained contour length of 1 degree
+
+## Where the published cross-source statistics come from
+
+The paper's full-resolution pairwise statistics and its ODR tables were produced
+on the 1440 x 3600 WCS-coregistered, commonly smoothed comparison grid
+(5,184,000 pixels for a complete pair; 56,160 ODR blocks within +/-60 degrees).
+That audit branch is not part of this repository. The nearest in-repo analyses
+are different measurements and do not reproduce those numbers:
+
+| Analysis | Grid | Smoothing |
+|---|---|---|
+| Paper Tables 5-6 (external audit branch) | 1440 x 3600 | shared Gaussian, sigma = 3 comparison pixels |
+| `pfss_pipeline/publication_figures.py` | 360 x 720 Level 1 | none |
+| `pfss_pipeline/products/level4.py` | 360 x 720 Level 1 (259,200 cells) | none |
+
+The first two rows share the same 180 x 360 ODR block grid, so their slopes are
+broadly comparable. Their correlation coefficients and RMSD values are not,
+because the comparison-grid smoothing changes both. `products/level4.py` reports
+pairwise metrics only and fits no regression. Quote repository numbers and paper
+numbers separately, and say which grid each belongs to.
 
 ## Level 4 scientific interpretation and files
 
@@ -60,13 +89,17 @@ source-surface zero contour may be described as a geometric proxy for the base
 of the heliospheric current sheet. Since PFSS assumes `curl(B) = 0`, no
 physical coronal current density or current sheet is computed.
 
-The reproducible two-rotation benchmark is configured in
-`configs/dual_rotation_publication.json` and is launched with:
+The current CR2200/CR2284 input-path template is
+`configs/cr2200_cr2284.json`. Replace its example paths with the selected
+observations and launch it with:
 
 ```powershell
-python -m pfss_pipeline.cli batch --config pfss_pipeline\configs\dual_rotation_publication.json
+python -m pfss_pipeline.cli batch --config pfss_pipeline\configs\cr2200_cr2284.json
 ```
 
-It runs rotations and sources sequentially and writes machine-readable JSON
+The older `configs/dual_rotation_publication.json` preserves the historical
+CR2144/CR2200 benchmark and its local archive paths.
+
+The batch runner processes rotations and sources sequentially and writes machine-readable JSON
 and CSV timing reports for source ingestion, HSOS reconstruction, Level 1,
 PFSS, field-line tracing, Level 4, and total wall time.

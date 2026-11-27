@@ -199,7 +199,7 @@ def build_level1_figure(
                 axis.set_ylabel(f"CR{cr}\nLatitude (deg)")
     if image is not None:
         figure.colorbar(image, ax=axes.ravel().tolist(), label=r"$B_r$ (G)", fraction=0.018, pad=0.01)
-    figure.suptitle("Standardized Level 1 Carrington magnetograms", fontsize=14)
+    figure.suptitle("Standardized photospheric boundary maps", fontsize=14)
     figure.savefig(path, dpi=240, bbox_inches="tight", pad_inches=0.08)
     plt.close(figure)
 
@@ -209,8 +209,21 @@ def build_odr_scatter_figure(
     maps: dict[tuple[int, str], Level1Map],
     results: dict[tuple[int, str], dict],
     path: Path,
-    clip_g: float,
+    axis_vabs: float,
 ) -> None:
+    limit = float(axis_vabs)
+    if limit <= 0.0:
+        pooled = np.concatenate(
+            [
+                np.abs(results[(cr, name)][key])
+                for cr in rotations
+                for name in ("GONG", "HSOS")
+                for key in ("source_samples", "hmi_samples")
+            ]
+        )
+        limit = float(np.nanpercentile(pooled, 99.0))
+        if not np.isfinite(limit) or limit <= 0.0:
+            limit = 1.0
     figure, axes = plt.subplots(
         len(rotations),
         2,
@@ -235,9 +248,9 @@ def build_odr_scatter_figure(
                 bins="log",
                 mincnt=1,
                 cmap="viridis",
-                extent=(-clip_g, clip_g, -clip_g, clip_g),
+                extent=(-limit, limit, -limit, limit),
             )
-            line = np.linspace(-clip_g, clip_g, 200)
+            line = np.linspace(-limit, limit, 200)
             axis.plot(line, line, color="0.25", ls="--", lw=1.1, label="1:1")
             axis.plot(
                 line,
@@ -246,8 +259,8 @@ def build_odr_scatter_figure(
                 lw=1.8,
                 label="ODR",
             )
-            axis.set_xlim(-clip_g, clip_g)
-            axis.set_ylim(-clip_g, clip_g)
+            axis.set_xlim(-limit, limit)
+            axis.set_ylim(-limit, limit)
             axis.set_aspect("equal", adjustable="box")
             axis.grid(alpha=0.18)
             axis.set_title(
@@ -325,10 +338,45 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", required=True, help="Publication-figure output directory.")
     parser.add_argument("--vabs", type=float, default=25.0, help="Shared Level 1 and calibrated-map color limit.")
     parser.add_argument("--residual-vabs", type=float, default=25.0, help="Shared residual-map color limit.")
-    parser.add_argument("--block-lat", type=int, default=2)
-    parser.add_argument("--block-lon", type=int, default=2)
-    parser.add_argument("--clip-g", type=float, default=25.0)
-    parser.add_argument("--latitude-limit", type=float, default=60.0)
+    parser.add_argument(
+        "--block-lat",
+        type=int,
+        default=2,
+        help=(
+            "ODR block height in Level 1 cells. The default 2 reduces the 360x720 Level 1 grid "
+            "to the same 180x360 block grid as 8x10 blocks on a 1440x3600 comparison grid."
+        ),
+    )
+    parser.add_argument(
+        "--block-lon",
+        type=int,
+        default=2,
+        help="ODR block width in Level 1 cells. See --block-lat.",
+    )
+    parser.add_argument(
+        "--clip-g",
+        type=float,
+        default=0.0,
+        help=(
+            "Discard blocks whose |Br| exceeds this value in either source; <=0 applies no "
+            "field-strength cut, which is the published configuration."
+        ),
+    )
+    parser.add_argument(
+        "--latitude-limit",
+        type=float,
+        default=60.0,
+        help="Keep blocks whose centre latitude satisfies |lat| <= this value.",
+    )
+    parser.add_argument(
+        "--odr-axis-vabs",
+        type=float,
+        default=25.0,
+        help=(
+            "Half-range of the ODR scatter axes in gauss. Display only; it does not select "
+            "fit samples. Use <=0 to scale the axes from the 99th percentile of the samples."
+        ),
+    )
     return parser
 
 
@@ -377,7 +425,7 @@ def main() -> None:
     odr_scatter_path = out_dir / "dual_rotation_odr_scatter_2x2.png"
     odr_residual_path = out_dir / "dual_rotation_odr_residuals_2x2.png"
     build_level1_figure(rotations, maps, level1_path, float(args.vabs))
-    build_odr_scatter_figure(rotations, maps, odr_results, odr_scatter_path, float(args.clip_g))
+    build_odr_scatter_figure(rotations, maps, odr_results, odr_scatter_path, float(args.odr_axis_vabs))
     build_odr_residual_figure(
         rotations,
         odr_results,
@@ -393,8 +441,11 @@ def main() -> None:
         "level1_color_limit_g": float(args.vabs),
         "odr": {
             "block_shape_level1_cells": [int(args.block_lat), int(args.block_lon)],
+            "minimum_block_common_support_fraction": 0.75,
             "clip_g": float(args.clip_g),
+            "field_strength_cut_applied": bool(float(args.clip_g) > 0.0),
             "latitude_limit_deg": float(args.latitude_limit),
+            "scatter_axis_vabs_g_display_only": float(args.odr_axis_vabs),
             "hidden_flip_or_roll_applied": False,
             "fits": {
                 f"CR{cr}_{source}": {

@@ -1,0 +1,45 @@
+{
+  "description": "Independent CR2200/CR2284 workflow template. Replace input paths with the selected observations; paths are relative to the repository root.",
+  "output_dir": "runs/paper_cr2200_cr2284",
+  "acquisition_mode": "preexisting_local_archives",
+  "model": {
+    "level1_nlat": 360,
+    "level1_nlon": 720,
+    "level1_vabs": 25.0,
+    "nrho": 40,
+    "rss": 2.5,
+    "nseeds": 1200,
+    "seed_mode": "balanced",
+    "max_steps": 6000,
+    "neutral_radii_rsun": [1.0, 1.25, 1.5, 2.0, 2.5],
+    "neutral_sigma_cells": 1.0,
+    "neutral_minimum_points": 4,
+    "neutral_minimum_length_deg": 1.0
+  },
+  "runs": [
+    {
+      "cr": 2200,
+      "steps": "run",
+      "hmi_map": "data/CR2200/hmi.fits",
+      "gong_map": "data/CR2200/gong.fits",
+      "hsos_input": "full-disk",
+      "hsos_full_disk_dir": "data/CR2200/smat_daily",
+      "hsos_hmi_reference": "data/CR2200/hmi.fits",
+      "hsos_mode": "search",
+      "hsos_product": "raw",
+      "hsos_kind": "c2"
+    },
+    {
+      "cr": 2284,
+      "steps": "run",
+      "hmi_map": "data/CR2284/hmi.fits",
+      "gong_map": "data/CR2284/gong.fits",
+      "hsos_input": "full-disk",
+      "hsos_full_disk_dir": "data/CR2284/smat_daily",
+      "hsos_hmi_reference": "data/CR2284/hmi.fits",
+      "hsos_mode": "search",
+      "hsos_product": "raw",
+      "hsos_kind": "c2"
+    }
+  ]
+}

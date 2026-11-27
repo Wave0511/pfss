@@ -1,0 +1,23 @@
+{
+  "description": "Frozen HMI-selected SMAT candidates from the selected G4 experiment. No re-selection or raw full-disk reconstruction.",
+  "rotations": [
+    {
+      "cr": 2200,
+      "smat_candidate": "construction_raw__s22.5_p2_mean",
+      "sources": {
+        "HMI": "../../runs/fieldline_inputs/CR2200/HMI.fits",
+        "GONG": "../../runs/fieldline_inputs/CR2200/GONG.fits",
+        "SMAT": "../../runs/fieldline_inputs/CR2200/SMAT_observed.fits"
+      }
+    },
+    {
+      "cr": 2284,
+      "smat_candidate": "construction__s7.5_p4_huber",
+      "sources": {
+        "HMI": "../../runs/fieldline_inputs/CR2284/HMI.fits",
+        "GONG": "../../runs/fieldline_inputs/CR2284/GONG.fits",
+        "SMAT": "../../runs/fieldline_inputs/CR2284/SMAT_observed.fits"
+      }
+    }
+  ]
+}

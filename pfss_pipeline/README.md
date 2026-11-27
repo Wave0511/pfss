@@ -1,5 +1,19 @@
 # Unified PFSS Pipeline Controller
 
+For the current CR2200/CR2284 manuscript workflow, environment setup, and the
+code-to-method mapping, start with the [repository README](../README.md).
+The corresponding input-path template is `configs/cr2200_cr2284.json`.
+
+## Selected Field-line Workflow (2026-10-22)
+
+For the selected shared-low-order six-panel field-line result, use
+`python run_fieldlines.py` from the repository root, or
+`python -m pfss_pipeline.cli fieldlines`. This defaults to shared l=1..3
+constraints and matched tracing. See [FIELDLINE_WORKFLOW.md](../FIELDLINE_WORKFLOW.md)
+for inputs, provenance, VTP files and limitations. The `run`, `batch` and
+`products` commands below retain their independent publication-chain behavior;
+they do not silently switch to the constrained experiment.
+
 `pfss_pipeline` is the top-level controller for the three PFSS2 source
 pipelines:
 

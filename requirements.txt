@@ -1,0 +1,19 @@
+# Python 3.10 dependencies for the documented workflow.
+# SunPy 5 and its DRMS dependency satisfy the declared PFSSPy/download requirements.
+# Direct-dependency snapshot; platform-specific build dependencies are separate.
+numpy==1.26.4
+scipy==1.15.3
+astropy==6.1.7
+sunpy[map,net]==5.1.5
+pfsspy==1.2.0
+streamtracer==2.4.1
+pyvista==0.46.0
+vtk==9.4.2
+matplotlib==3.7.3
+h5py==3.14.0
+requests==2.32.4
+beautifulsoup4==4.13.4
+reproject==0.14.1
+drms==0.6.4
+zeep==4.3.1
+psutil==7.0.0
