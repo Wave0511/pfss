@@ -1,5 +1,11 @@
 # Multi-source Synoptic Maps and PFSS Modeling
 
+## License
+
+Original code in this repository is available under the [MIT License](LICENSE),
+copyright (c) 2026 Wave0511. Third-party components retain their respective
+licenses. Observational data remain subject to their providers' terms.
+
 This repository brings together the processing of HMI, GONG, and SMAT
 photospheric magnetic maps, the preparation of common model boundaries, PFSS
 extrapolation, and three-dimensional field-line export. The current manuscript
